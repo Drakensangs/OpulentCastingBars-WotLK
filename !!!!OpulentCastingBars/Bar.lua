@@ -352,6 +352,10 @@ function SCB.Bar:Create()
     -- ---- Frame border ---------------------------------------------------
     local texFrame = SCB.NewTexture(overlayHost, nil, "OVERLAY")
     texFrame:SetAllPoints(overlayHost)
+    local frameMatchMask = SCB.CreateMask(overlayHost)
+    frameMatchMask:SetTexture(SCB.REVEAL_MASK_FULL)
+    frameMatchMask:SetPoint("TOPLEFT",     overlayHost, "TOPLEFT",     -16,  16)
+    frameMatchMask:SetPoint("BOTTOMRIGHT", overlayHost, "BOTTOMRIGHT",  16, -16)
 
     -- Frame light (school.frameLight): full-size artwork revealed with the
     -- cast by frameLightMask; fades out with the bar.
@@ -644,6 +648,7 @@ function SCB.Bar:Create()
     self.flashMask         = flashMask
     self.texMask           = texMask
     self.texFrame          = texFrame
+    self.frameMatchMask    = frameMatchMask
     self.frameLightClip    = frameLightClip
     self.texFrameLightClip = texFrameLightClip
     self.texFrameLightAdd  = texFrameLightAdd
@@ -1203,7 +1208,15 @@ function SCB.Bar:ApplySchool(schoolKey)
             self.texFrameLightAdd:Hide()
         end
         self._frameLightClipActive = true
+        if not self._frameMatchMasked then
+            self._frameMatchMasked = true
+            self.texFrame:AddMaskTexture(self.frameMatchMask)
+        end
     else
+        if self._frameMatchMasked then
+            self._frameMatchMasked = false
+            self.texFrame:RemoveMaskTexture(self.frameMatchMask)
+        end
         self._frameLightAlpha    = nil
         self._frameLightAddAlpha = nil
         self.frameLightClip:Hide()

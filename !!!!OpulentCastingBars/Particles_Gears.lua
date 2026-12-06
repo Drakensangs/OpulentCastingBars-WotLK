@@ -173,10 +173,26 @@ local function PositionIconAndGear()
 end
 
 -- Fork travel was tuned on a 400 px wide bar.
+-- Why the forks used to tremble: each one was moved by re-anchoring its quad
+-- at a fractional x offset every frame. The engine snaps the quad's edges to
+-- whole screen pixels, so the slow slide jumped back and forth by up to half
+-- a pixel. Like the Sabre sand, the quad now never moves: it stays anchored
+-- over the whole frame and the fork slides inside it by shifting texture
+-- coordinates. Fork_Gears has a clear left column and its art (x 403..456 of
+-- 1024) stays inside the file at the largest shift, so clamped sampling past
+-- the left edge draws nothing. The shift, as a fraction of the file width, is
+-- (bar px at 400 px width) / 400, whatever the bar size.
+local function AnchorFork(t)
+    local f = SCB.Bar.frameInner
+    if not (t and f) then return end
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+end
+
 local function PositionElements(progress)
     local f = SCB.Bar.frameInner
     if not f then return end
-    local k = (SCB.Bar:GetArtScale()) * 1024 / 400
     local track = math.max(0, math.min(progress or 0, 1)) * S.FORK_TRACK_RANGE
     for i = 1, S.FORK_COUNT do
         local t = S.forks[i]
@@ -185,14 +201,11 @@ local function PositionElements(progress)
             if i > 1 then
                 shift = math.min(track, S.FORK_MAX_SHIFT[i] or 0)
             end
-            local baseShift = (i - 1) * S.FORK_STEP_X
-            local totalShift = (baseShift + shift) * k
-            -- Forks stand still most of the cast: move one only when its place changes.
-            if S.forkShift[i] ~= totalShift then
-                S.forkShift[i] = totalShift
-                t:ClearAllPoints()
-                t:SetPoint("TOPLEFT", f, "TOPLEFT", totalShift, 0)
-                t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", totalShift, 0)
+            local u = ((i - 1) * S.FORK_STEP_X + shift) / 400
+            -- Forks stand still most of the cast: update one only when its place changes.
+            if S.forkShift[i] ~= u then
+                S.forkShift[i] = u
+                t:SetTexCoord(-u, 1 - u, 0, 1)
             end
         end
     end
@@ -324,6 +337,7 @@ function FX.Init(container, bar)
         local t = SCB.NewTexture((SCB.Bar and SCB.Bar.decoHost or bar), nil, "OVERLAY", nil, 7)
         t:SetTexture(school.fork)
         t:SetAlpha(0)
+        AnchorFork(t)
         S.forks[i] = t
     end
 
